@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bonus Hunt Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #E5E7EB;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        /* Custom scrollbar for bonus list */
+        #bonus-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        #bonus-list::-webkit-scrollbar-track {
+            background: #4B5563; /* Gray-600 */
+            border-radius: 10px;
+        }
+        #bonus-list::-webkit-scrollbar-thumb {
+            background: #3B82F6; /* Blue-500 */
+            border-radius: 10px;
+        }
+        .win-update-input {
+            appearance: textfield; /* Fix for Firefox to allow setting width */
+            text-align: right;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen bg-pink-600 p-4">
+
+    <!-- Database Status Alert -->
+    <div id="status-alert" class="w-full max-w-4xl p-2 mb-4 text-center rounded-lg font-medium shadow-md transition-colors duration-300">
+        <!-- Content set by JS -->
+    </div>
+
+    <!-- Main Bonus Hunt UI -->
+    <div class="bonus-hunt-ui w-full max-w-4xl bg-pink-700 bg-opacity-80 backdrop-blur-sm rounded-lg shadow-2xl overflow-hidden border border-blue-500 transition-transform duration-300">
+        <!-- Header -->
+        <div class="header flex items-center justify-between p-6 border-b border-blue-500">
+            <h1 class="text-2xl sm:text-3xl font-bold text-gray-200 uppercase tracking-wide">BONUS OPENING</h1>
+            <img src="https://placehold.co/80x80/2563eb/ffffff?text=TRACKER" alt="Tracker Logo" class="w-20 h-20 rounded-full border border-blue-500">
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-bar-container relative w-full h-12 bg-gray-700 rounded-full my-6 mx-auto overflow-hidden">
+            <div id="progress-bar-fill" class="h-full bg-blue-500 transition-all duration-300 ease-in-out" style="width: 0%;"></div>
+            <div class="absolute inset-0 flex items-center justify-center">
+                <span id="progress-bar-text" class="font-bold text-xl text-white drop-shadow-lg">START HUNTING!</span>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid grid grid-cols-2 gap-6 p-6 text-base sm:text-lg">
+            <div class="stat-item flex justify-between items-center bg-gray-800 p-3 rounded-md">
+                <span class="text-gray-400 font-medium">Start</span>
+                <span id="start-balance" class="font-bold text-xl text-green-400">RON 0.00</span>
+            </div>
+            <div class="stat-item flex justify-between items-center bg-gray-800 p-3 rounded-md">
+                <span class="text-gray-400 font-medium">Winnings</span>
+                <span id="current-winnings" class="font-bold text-xl text-green-400">RON 0.00</span>
+            </div>
+            <div class="stat-item flex justify-between items-center bg-gray-800 p-3 rounded-md">
+                <span class="text-gray-400 font-medium">Best Win</span>
+                <span id="best-win" class="font-bold text-xl text-green-400">RON 0.00</span>
+            </div>
+            <div class="stat-item flex justify-between items-center bg-gray-800 p-3 rounded-md">
+                <span class="text-gray-400 font-medium">Best X Win</span>
+                <span id="best-x-win" class="font-bold text-xl text-yellow-400">0.00X</span>
+            </div>
+            <div class="stat-item flex justify-between items-center bg-gray-800 p-3 rounded-md">
+                <span class="text-gray-400 font-medium">Run Avg</span>
+                <span id="run-avg" class="font-bold text-xl text-yellow-400">0.00X</span>
+            </div>
+            <div class="stat-item flex justify-between items-center bg-gray-800 p-3 rounded-md">
+                <span class="text-gray-400 font-medium">Req Avg</span>
+                <span id="req-avg" class="font-bold text-xl text-yellow-400">0.00X</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls Toggle Button -->
+    <button id="toggle-controls" class="mt-4 px-8 py-3 bg-blue-500 text-white rounded-full font-bold shadow-lg hover:bg-blue-600 transition-colors duration-200 text-lg">
+        Show/Hide Controls
+    </button>
+
+    <!-- Control Panel (initially hidden) -->
+    <div id="control-panel" class="hidden mt-8 w-full max-w-2xl bg-pink-700 bg-opacity-80 backdrop-blur-sm rounded-lg shadow-2xl p-6 border border-blue-500">
+        <h2 class="text-xl font-bold text-gray-200 mb-4">Edit Tracker Values</h2>
+        
+        <!-- Total Bonuses input removed, using full column grid for remaining input -->
+        <div class="grid grid-cols-1 gap-4">
+            <!-- Start Balance -->
+            <div class="flex flex-col">
+                <label for="input-start-balance" class="text-gray-400 text-sm mb-1">Start Balance (RON)</label>
+                <input type="number" id="input-start-balance" class="p-2 rounded-md bg-gray-800 text-white border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" step="0.01">
+            </div>
+        </div>
+
+        <hr class="my-6 border-blue-500">
+
+        <!-- Phase 1: Collecting Mode (Add New Bonus Form) -->
+        <div id="collect-mode-form">
+            <h3 class="text-xl font-bold text-gray-200 mb-4">Phase 1: Add New Bonus</h3>
+
+            <!-- New Game Name Input -->
+            <div class="flex flex-col mb-4">
+                <label for="input-game-name" class="text-gray-400 text-sm mb-1">Game Name / Slot Title (Required)</label>
+                <input type="text" id="input-game-name" class="p-2 rounded-md bg-gray-800 text-white border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Money Train 2">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Bonus Bet (Required) -->
+                <div class="flex flex-col">
+                    <label for="input-bonus-bet" class="text-gray-400 text-sm mb-1">Bonus Bet (RON - Required)</label>
+                    <input type="number" id="input-bonus-bet" class="p-2 rounded-md bg-gray-800 text-white border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" step="0.01">
+                </div>
+                
+                <!-- Bonus Win (Optional) -->
+                <div class="flex flex-col">
+                    <label for="input-bonus-win" class="text-gray-400 text-sm mb-1">Bonus Win (RON - Optional)</label>
+                    <input type="number" id="input-bonus-win" class="p-2 rounded-md bg-gray-800 text-white border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" step="0.01" placeholder="Enter later, or 0.00">
+                </div>
+            </div>
+            <button id="add-bonus-button" class="mt-6 w-full px-6 py-3 bg-green-500 text-white rounded-md font-bold shadow-lg hover:bg-green-600 transition-colors duration-200 text-lg">
+                Add Bonus to Hunt
+            </button>
+        </div>
+        <!-- End Phase 1 -->
+
+        <hr id="mode-hr" class="my-6 border-blue-500">
+
+        <!-- Phase Transition Button -->
+        <button id="mode-switch-button" class="w-full px-6 py-4 rounded-md font-bold shadow-xl text-xl transition-colors duration-200">
+            <!-- Text and colors set in JS -->
+        </button>
+
+        <hr class="my-6 border-blue-500">
+        
+        <!-- Unique Games List (Always visible in Control Panel) -->
+        <h3 class="text-xl font-bold text-gray-200 mb-4">Unique Games in Hunt</h3>
+        <div id="game-list-container" class="mb-6 flex flex-wrap gap-2 min-h-8">
+            <p class="text-gray-400 text-sm">No games added yet.</p>
+        </div>
+
+        <hr class="my-6 border-blue-500">
+
+        <!-- Phase 2: Opening/Editing List (Always visible in Control Panel) -->
+        <h3 class="text-xl font-bold text-gray-200 mb-4">Added Bonuses (Update Wins Below)</h3>
+        <ul id="bonus-list" class="space-y-2 max-h-64 overflow-y-auto pr-2">
+            <!-- Bonus items will be added here dynamically -->
+        </ul>
+        
+    </div>
+
+    <!-- Message Box -->
+    <div id="message-box" class="fixed inset-0 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-gray-900 bg-opacity-80 absolute inset-0"></div>
+        <div class="bg-gray-800 p-6 rounded-lg shadow-xl z-10 w-full max-w-sm text-center">
+            <p id="message-text" class="text-white text-lg font-semibold"></p>
+            <button id="message-close-btn" class="mt-4 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors">OK</button>
+        </div>
+    </div>
+
+    <!-- Firebase Imports and Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the Canvas environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- Firebase Initialization and Status Variables ---
+        let app = null;
+        let db = null;
+        let auth = null;
+        let userDocRef = null;
+        let isFirestoreReady = false; // Flag to check if we are using Firestore or Local Storage
+
+        let bonusHuntData = {
+            startBalance: 0,
+            bonuses: [],
+            isHuntOpen: false
+        };
+        const LOCAL_STORAGE_KEY = 'bonusHuntTrackerData';
+
+        // UI Elements
+        const toggleButton = document.getElementById('toggle-controls');
+        const controlPanel = document.getElementById('control-panel');
+        const addBonusButton = document.getElementById('add-bonus-button');
+        const startBalanceInput = document.getElementById('input-start-balance');
+        
+        const gameNameInput = document.getElementById('input-game-name');
+        const bonusWinInput = document.getElementById('input-bonus-win');
+        const bonusBetInput = document.getElementById('input-bonus-bet');
+        
+        const startBalanceDisplay = document.getElementById('start-balance');
+        const currentWinningsDisplay = document.getElementById('current-winnings');
+        const bestWinDisplay = document.getElementById('best-win');
+        const bestXWinDisplay = document.getElementById('best-x-win');
+        const runAvgDisplay = document.getElementById('run-avg');
+        const reqAvgDisplay = document.getElementById('req-avg');
+        const progressBarFill = document.getElementById('progress-bar-fill');
+        const progressBarText = document.getElementById('progress-bar-text');
+        const bonusList = document.getElementById('bonus-list');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+        const messageCloseBtn = document.getElementById('message-close-btn');
+        const gameListContainer = document.getElementById('game-list-container');
+        const statusAlert = document.getElementById('status-alert');
+        
+        // Mode Specific Elements
+        const collectModeForm = document.getElementById('collect-mode-form');
+        const modeSwitchButton = document.getElementById('mode-switch-button');
+        const modeHr = document.getElementById('mode-hr'); 
+
+        // Function to display messages
+        function showMessage(message) {
+            messageText.textContent = message;
+            messageBox.classList.remove('hidden');
+        }
+
+        // --- Local Storage Fallback Functions ---
+
+        function loadLocalData() {
+            try {
+                const json = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (json) {
+                    const data = JSON.parse(json);
+                    // Ensure the basic structure is present
+                    if (data && data.bonuses) {
+                        bonusHuntData = data;
+                        if (typeof bonusHuntData.isHuntOpen === 'undefined') {
+                            bonusHuntData.isHuntOpen = false;
+                        }
+                        renderUI();
+                        return true;
+                    }
+                }
+            } catch (e) {
+                console.error("Error loading local data:", e);
+            }
+            // If nothing loaded, use default empty data and render
+            renderUI();
+            return false;
+        }
+
+        function saveLocalData() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(bonusHuntData));
+                console.log("Data saved to local storage.");
+            } catch (error) {
+                console.error("Error saving local data:", error);
+                showMessage("An error occurred while saving your data to local storage.");
+            }
+        }
+
+        // --- Data Persistence Functions (Unified) ---
+
+        async function saveBonusData() {
+            if (isFirestoreReady) {
+                try {
+                    // Exponential backoff logic for saving data to Firestore
+                    for (let i = 0; i < 3; i++) {
+                        try {
+                            await setDoc(userDocRef, bonusHuntData);
+                            return; // Success, exit function
+                        } catch (e) {
+                            if (i < 2) {
+                                await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+                            } else {
+                                throw e; // Throw error after last retry
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error("Error saving data to Firestore:", error);
+                    // Do not show an intrusive message box here, rely on status alert
+                }
+            } else {
+                saveLocalData();
+            }
+        }
+
+        function setupDataListener() {
+            if (isFirestoreReady) {
+                // Use Firestore Realtime Listener
+                onSnapshot(userDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        bonusHuntData = docSnap.data();
+                        if (typeof bonusHuntData.isHuntOpen === 'undefined') {
+                            bonusHuntData.isHuntOpen = false;
+                        }
+                        renderUI();
+                    } else {
+                        // Initialize with default data if doc doesn't exist
+                        saveBonusData();
+                    }
+                }, (error) => {
+                    console.error("Error listening to document:", error);
+                    // If Firestore listening fails mid-session, alert user
+                    isFirestoreReady = false;
+                    setStatusAlert('bg-red-500', '⚠️ Data Sync Failed. Using local storage now.', 'text-white');
+                    loadLocalData(); // Fallback to local storage
+                });
+            } else {
+                // Use Local Storage Polling (simplified check on load)
+                loadLocalData();
+            }
+        }
+
+        // --- UI Rendering and Logic ---
+
+        function setStatusAlert(bgColor, text, textColor = 'text-white') {
+            statusAlert.className = `w-full max-w-4xl p-2 mb-4 text-center rounded-lg font-medium shadow-md transition-colors duration-300 ${bgColor} ${textColor}`;
+            statusAlert.textContent = text;
+        }
+
+        function formatCurrency(value) {
+            return `RON ${Number(value).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            })}`;
+        }
+
+        function formatMultiplier(value) {
+            if (isNaN(value) || !isFinite(value) || value < 0) {
+                return '0.00X';
+            }
+            return `${Number(value).toFixed(2)}X`;
+        }
+        
+        function renderUI() {
+            // Total collected bonuses (the target for the hunt)
+            const totalCollected = bonusHuntData.bonuses.length; 
+            // Count of bonuses that have a recorded win > 0
+            const totalOpened = bonusHuntData.bonuses.filter(b => (b.win || 0) > 0).length; 
+            
+            let opened, progressText, progress;
+
+            if (bonusHuntData.isHuntOpen) {
+                // OPENING MODE: Track progress based on recorded wins
+                opened = totalOpened;
+                // Avoid division by zero if no bonuses collected yet
+                progress = totalCollected > 0 ? (opened / totalCollected) * 100 : 0;
+                progressText = `${opened} / ${totalCollected} (${progress.toFixed(1)}%)`;
+            } else {
+                // COLLECTING MODE: Show collected count, keep bar empty
+                opened = totalCollected; // For display purposes in collecting mode
+                progress = 0; // Bar remains empty
+                
+                if (totalCollected > 0) {
+                    progressText = `${totalCollected} BONUSES COLLECTED`;
+                } else {
+                    progressText = 'START HUNTING!';
+                }
+            }
+
+            const totalWinnings = bonusHuntData.bonuses.reduce((sum, bonus) => sum + (bonus.win || 0), 0);
+            const totalBets = bonusHuntData.bonuses.reduce((sum, bonus) => sum + (bonus.bet || 0), 0);
+            
+            let bestWin = 0;
+            let bestXWin = 0;
+            if (bonusHuntData.bonuses.length > 0) {
+                bestWin = Math.max(...bonusHuntData.bonuses.map(b => b.win || 0));
+                // Calculate multiplier only if bet > 0
+                bestXWin = Math.max(...bonusHuntData.bonuses.map(b => (b.bet > 0) ? b.win / b.bet : 0));
+            }
+            
+            const runAvg = totalBets > 0 ? totalWinnings / totalBets : 0;
+            
+            // Required average logic: Winnings needed to break even on remaining unopened bonuses
+            const remainingToOpen = totalCollected - totalOpened;
+            const winningsNeeded = totalBets > totalWinnings ? totalBets - totalWinnings : 0; 
+            
+            // Calculate average bet of ALL collected bonuses
+            const avgBet = totalCollected > 0 ? totalBets / totalCollected : 0; 
+            
+            // Required average multiplier (only relevant if there are bonuses left to open)
+            const reqAvg = (remainingToOpen > 0 && avgBet > 0) ? winningsNeeded / (avgBet * remainingToOpen) : 0;
+            
+            startBalanceDisplay.textContent = formatCurrency(bonusHuntData.startBalance);
+            currentWinningsDisplay.textContent = formatCurrency(totalWinnings);
+            bestWinDisplay.textContent = formatCurrency(bestWin);
+            bestXWinDisplay.textContent = formatMultiplier(bestXWin);
+            runAvgDisplay.textContent = formatMultiplier(runAvg);
+            reqAvgDisplay.textContent = formatMultiplier(reqAvg);
+            
+            // Apply progress bar changes
+            progressBarFill.style.width = `${progress}%`;
+            progressBarText.textContent = progressText;
+
+            // --- Mode Toggle Logic ---
+            if (bonusHuntData.isHuntOpen) {
+                collectModeForm.classList.add('hidden');
+                modeHr.classList.add('hidden'); 
+                modeSwitchButton.textContent = 'Return to Collecting Mode';
+                modeSwitchButton.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+                modeSwitchButton.classList.add('bg-red-500', 'hover:bg-red-600', 'text-white');
+            } else {
+                collectModeForm.classList.remove('hidden');
+                modeHr.classList.remove('hidden');
+                modeSwitchButton.textContent = 'Start Opening Hunt (Add Winnings)';
+                modeSwitchButton.classList.remove('bg-red-500', 'hover:bg-red-600');
+                modeSwitchButton.classList.add('bg-blue-500', 'hover:bg-blue-600', 'text-white');
+            }
+
+            // --- Game List Rendering ---
+            const uniqueGames = [...new Set(bonusHuntData.bonuses
+                .map(b => b.gameName)
+                .filter(name => name && name.trim()))
+            ].sort();
+
+            gameListContainer.innerHTML = ''; 
+
+            if (uniqueGames.length === 0) {
+                gameListContainer.innerHTML = '<p class="text-gray-400 text-sm">No games added yet.</p>';
+            } else {
+                uniqueGames.forEach(gameName => {
+                    const gameTag = document.createElement('span');
+                    gameTag.className = 'px-3 py-1 bg-blue-500 text-white text-sm font-semibold rounded-full shadow-md whitespace-nowrap';
+                    gameTag.textContent = gameName;
+                    gameListContainer.appendChild(gameTag);
+                });
+            }
+            // --- End Game List Rendering ---
+
+
+            bonusList.innerHTML = '';
+            bonusHuntData.bonuses.forEach((bonus, index) => {
+                const multiplier = (bonus.bet > 0) ? bonus.win / bonus.bet : 0;
+                
+                const li = document.createElement('li');
+                // Updated class for multi-line display
+                li.className = 'flex justify-between items-start bg-gray-800 p-3 rounded-md border-l-4 border-blue-500'; 
+                li.innerHTML = `
+                    <!-- Left side: Game Name, Bet, and Editable Win Input -->
+                    <div class="flex flex-col flex-grow min-w-0 pr-4 space-y-1">
+                        <span class="text-xs text-gray-400 font-medium truncate">#${index + 1} | ${bonus.gameName || 'Unnamed Game'} (Bet: ${formatCurrency(bonus.bet)})</span>
+                        <div class="flex items-center space-x-2 mt-1">
+                             <label for="win-input-${index}" class="text-white text-sm font-semibold whitespace-nowrap">Win (RON):</label>
+                             <input type="number" 
+                                     id="win-input-${index}" 
+                                     data-index="${index}" 
+                                     value="${(bonus.win || 0).toFixed(2)}"
+                                     class="win-update-input p-1 rounded-md bg-gray-700 text-white border border-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-24 text-sm" 
+                                     step="0.01"
+                                     min="0"
+                             >
+                        </div>
+                    </div>
+                    
+                    <!-- Right side: Multiplier and Delete Button -->
+                    <div class="flex flex-col items-end space-y-1 flex-shrink-0">
+                        <span class="text-yellow-400 font-bold text-lg whitespace-nowrap">${formatMultiplier(multiplier)}</span>
+                        <button data-index="${index}" class="text-red-500 hover:text-red-400 text-xl font-bold delete-bonus-btn transition-colors" aria-label="Delete bonus entry">
+                            &times;
+                        </button>
+                    </div>
+                `;
+                bonusList.appendChild(li);
+            });
+
+            // Set up delete listeners (must be done after list is rendered)
+            document.querySelectorAll('.delete-bonus-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const index = parseInt(e.target.dataset.index, 10);
+                    const newBonuses = [...bonusHuntData.bonuses];
+                    newBonuses.splice(index, 1);
+                    bonusHuntData.bonuses = newBonuses;
+                    saveBonusData();
+                });
+            });
+
+            // Set up update listeners for the new win input fields
+            document.querySelectorAll('.win-update-input').forEach(input => {
+                // Ensure event is not double-attached
+                input.removeEventListener('change', handleWinInputChange); 
+                input.addEventListener('change', handleWinInputChange);
+            });
+
+            startBalanceInput.value = bonusHuntData.startBalance;
+        }
+
+        function handleWinInputChange(e) {
+            const index = parseInt(e.target.dataset.index, 10);
+            const newWin = parseFloat(e.target.value);
+
+            if (!isNaN(newWin) && newWin >= 0) {
+                bonusHuntData.bonuses[index].win = newWin;
+                saveBonusData();
+            } else {
+                // Revert the input field if invalid data is entered
+                e.target.value = bonusHuntData.bonuses[index].win.toFixed(2);
+                showMessage("Please enter a valid, non-negative win amount.");
+            }
+        }
+
+
+        // --- Event Listeners ---
+
+        toggleButton.addEventListener('click', () => {
+            controlPanel.classList.toggle('hidden');
+        });
+
+        // Mode switch button listener
+        modeSwitchButton.addEventListener('click', () => {
+            bonusHuntData.isHuntOpen = !bonusHuntData.isHuntOpen;
+            saveBonusData();
+        });
+
+
+        addBonusButton.addEventListener('click', () => {
+            const gameName = gameNameInput.value.trim();
+            let bonusWin = parseFloat(bonusWinInput.value);
+            const bonusBet = parseFloat(bonusBetInput.value);
+
+            // Validation: Must have Game Name and Bet > 0
+            if (gameName && !isNaN(bonusBet) && bonusBet > 0) {
+                // If Win is not entered, invalid, or negative, default to 0
+                if (isNaN(bonusWin) || bonusWin < 0) {
+                    bonusWin = 0;
+                }
+
+                const newBonuses = [...bonusHuntData.bonuses, { gameName: gameName, win: bonusWin, bet: bonusBet }];
+                bonusHuntData.bonuses = newBonuses;
+                
+                // Clear inputs
+                gameNameInput.value = '';
+                bonusWinInput.value = '';
+                bonusBetInput.value = '';
+
+                saveBonusData();
+            } else {
+                // Updated message for required fields
+                showMessage('The Game Name and Bet amount are required. The Bet must be greater than 0.');
+            }
+        });
+        
+        startBalanceInput.addEventListener('input', (e) => {
+            bonusHuntData.startBalance = parseFloat(e.target.value) || 0;
+            saveBonusData();
+        });
+
+        messageCloseBtn.addEventListener('click', () => {
+            messageBox.classList.add('hidden');
+        });
+
+        // --- Initialization ---
+        
+        async function init() {
+            try {
+                // 1. Initialize Firebase services
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // 2. Attempt Authentication
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                // 3. Setup Firestore references
+                const userId = auth.currentUser.uid;
+                // Path: /artifacts/{appId}/users/{userId}/bonus-hunt/data
+                userDocRef = doc(db, 'artifacts', appId, 'users', userId, 'bonus-hunt', 'data');
+                isFirestoreReady = true;
+
+                // 4. Set status and start listening
+                setStatusAlert('bg-green-500', '✅ Connected to Database (Data synced across devices)');
+                setupDataListener();
+
+            } catch (error) {
+                // 5. Fallback if Firebase fails (e.g., when running locally from file://)
+                console.error("Firebase initialization failed, falling back to Local Storage:", error);
+                isFirestoreReady = false;
+                setStatusAlert('bg-yellow-500', '⚠️ Running in Local Mode (Data saved only in this browser)', 'text-gray-800');
+                
+                // Load data from local storage instead
+                loadLocalData();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
